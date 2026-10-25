@@ -950,9 +950,49 @@
         }
       }
 
+      // Collapsed details rows stay out of the flex flow, otherwise each one adds an
+      // empty gap between cards.
       .details-row {
         display: none;
       }
+
+      // An expanded request and its details read as one card: square off the seam
+      // and pull the details up over the tbody gap.
+      .request-row.expanded {
+        border-bottom-left-radius: 0;
+        border-bottom-right-radius: 0;
+      }
+
+      .details-row.open {
+        display: flex;
+        margin-top: -1rem;
+        padding: 0;
+        border-top-left-radius: 0;
+        border-top-right-radius: 0;
+        overflow: hidden;
+
+        td {
+          border-bottom: none;
+        }
+      }
+    }
+  }
+
+  .details-content {
+    padding: 1rem;
+
+    .detail-item {
+      flex-direction: column;
+      gap: 0.15rem;
+
+      .label {
+        min-width: 0;
+      }
+    }
+
+    .approval-status {
+      flex-wrap: wrap;
+      gap: 0.75rem 1.25rem;
     }
   }
 
