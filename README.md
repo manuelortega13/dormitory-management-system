@@ -61,6 +61,26 @@ cd server
 npm run migrate
 ```
 
+#### Default Users
+
+On server start, if the `users` table is empty, the server runs `server/src/config/seed.sql` to create these accounts and 6 sample rooms. To run the seed manually, use `npm run seed` from `server/`.
+
+All accounts use the password **`pass123`**. Log in with the username in the first column.
+
+| Username | Password | Role | Portal |
+|----------|----------|------|--------|
+| `admin` | `pass123` | `admin` | `/manage` |
+| `dean_male` | `pass123` | `home_dean` (male) | `/manage` |
+| `dean_female` | `pass123` | `home_dean` (female) | `/manage` |
+| `vpsas` | `pass123` | `vpsas` | `/manage` |
+| `business_officer` | `pass123` | `business_officer` | `/manage` |
+| `guard` | `pass123` | `security_guard` | `/security-guard` |
+| `parent` | `pass123` | `parent` | `/parent` |
+| `resident_f` | `pass123` | `resident` (female, linked to `parent`) | `/` |
+| `resident_m` | `pass123` | `resident` (male, linked to `parent`) | `/` |
+
+> **Change these passwords after the first login on any deployed environment.** They are public in this repository.
+
 ### 4. Run the Server
 
 Development mode (with auto-reload):
