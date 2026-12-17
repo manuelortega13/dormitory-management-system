@@ -5,6 +5,9 @@
  * users/rooms. The seed uses "ON DUPLICATE KEY UPDATE", so it is idempotent and
  * safe to run more than once.
  *
+ * On server startup, seedIfEmpty() runs the seed automatically when the users
+ * table has no rows (a freshly created database). Existing data is never touched.
+ *
  * Connection can be provided either via the standard DB_* env vars, or via a full
  * connection URL in MYSQL_PUBLIC_URL / MYSQL_URL / DATABASE_URL / DB_URL
  * (handy for running against Railway's public proxy from your laptop).
@@ -38,41 +41,69 @@ function getConnectionConfig() {
   };
 }
 
-async function seed() {
+function readSeedStatements() {
   if (!fs.existsSync(SEED_FILE)) {
-    console.error(`❌ Seed file not found: ${SEED_FILE}`);
-    process.exit(1);
+    throw new Error(`Seed file not found: ${SEED_FILE}`);
   }
 
   const sql = fs.readFileSync(SEED_FILE, 'utf8');
 
   // Strip comment lines, split into statements, and drop any "USE <db>" statements
   // (the connection already selects the target database).
-  const statements = sql
+  return sql
     .split('\n')
     .filter((line) => !line.trim().startsWith('--'))
     .join('\n')
     .split(';')
     .map((s) => s.trim())
     .filter((s) => s.length > 0 && !/^USE\b/i.test(s));
+}
 
-  const connection = await mysql.createConnection(getConnectionConfig());
+/**
+ * Run every seed statement on the given connection or pool. Any failure aborts the
+ * run and is thrown to the caller.
+ */
+async function runSeed(db) {
+  const statements = readSeedStatements();
   console.log(`🌱 Running ${statements.length} seed statement(s)...\n`);
 
+  for (const statement of statements) {
+    await db.query(statement);
+    console.log(`  ✓ ${statement.replace(/\s+/g, ' ').substring(0, 60)}...`);
+  }
+
+  console.log(`\n✅ Seed complete (${statements.length} statement(s) executed).`);
+}
+
+/**
+ * Seed the database only when the users table is empty. Called on server startup,
+ * after migrations have created the tables.
+ */
+async function seedIfEmpty(db) {
+  const [rows] = await db.query('SELECT COUNT(*) AS count FROM users');
+  if (rows[0].count > 0) {
+    console.log('✅ Users table already has data - skipping seed');
+    return;
+  }
+
+  console.log('🌱 Users table is empty - seeding default data');
+  await runSeed(db);
+}
+
+async function main() {
+  const connection = await mysql.createConnection(getConnectionConfig());
   try {
-    let executed = 0;
-    for (const statement of statements) {
-      await connection.query(statement);
-      executed++;
-      console.log(`  ✓ ${statement.replace(/\s+/g, ' ').substring(0, 60)}...`);
-    }
-    console.log(`\n✅ Seed complete (${executed} statement(s) executed).`);
+    await runSeed(connection);
   } finally {
     await connection.end();
   }
 }
 
-seed().catch((error) => {
-  console.error('\n❌ Seed failed:', error.message);
-  process.exit(1);
-});
+if (require.main === module) {
+  main().catch((error) => {
+    console.error('\n❌ Seed failed:', error.message);
+    process.exit(1);
+  });
+}
+
+module.exports = { runSeed, seedIfEmpty };

@@ -8,6 +8,7 @@ const initDatabase = require('./config/init-db');
 const { initializeSocket } = require('./services/socket.service');
 const { initializeFaceVerification } = require('./services/face-verification.service');
 const migrate = require('./migrate');
+const { seedIfEmpty } = require('./seed');
 
 // Import routes
 const authRoutes = require('./routes/auth.routes');
@@ -147,6 +148,7 @@ const startServer = async () => {
   await testConnection();
   await initDatabase();
   await migrate();
+  await seedIfEmpty(pool);
 
   // Pre-load face recognition models (optional but improves first verification speed)
   initializeFaceVerification().then((success) => {
